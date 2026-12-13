@@ -47,7 +47,8 @@ try {
 }
 
 // A short list of what buildDossier would refuse, for a local run: the
-// screenshots (count, size, PNG or JPEG) and game/index.html.
+// screenshots (count, size, PNG or JPEG) and game/index.html, plus the
+// game/ caps from the scorer (at most 993 files and 48 MiB in all).
 function refusalHints(dir: string): string[] {
   const found: string[] = [];
   const shotsDir = join(dir, 'screenshots');
@@ -68,5 +69,25 @@ function refusalHints(dir: string): string[] {
     found.push('dossier: screenshots/ cannot be read');
   }
   if (!existsSync(join(dir, 'game', 'index.html'))) found.push('dossier: game/index.html is missing');
+  try {
+    let files = 0;
+    let bytes = 0;
+    const walk = (d: string): void => {
+      for (const name of readdirSync(d)) {
+        const path = join(d, name);
+        const st = lstatSync(path);
+        if (st.isDirectory()) walk(path);
+        else if (st.isFile()) {
+          files += 1;
+          bytes += st.size;
+        }
+      }
+    };
+    walk(join(dir, 'game'));
+    if (files > 993) found.push(`dossier cap: game/ has ${files} files (max 993)`);
+    if (bytes > 50331648) found.push(`dossier cap: game/ is ${bytes} bytes (max 50331648)`);
+  } catch {
+    found.push('dossier: game/ cannot be read');
+  }
   return found;
 }
